@@ -1,16 +1,38 @@
-
-import { GoogleGenAI, Modality, LiveSession } from "@google/genai";
+// FIX: Removed non-exported 'LiveSession' from import. The type of the session will be inferred.
+import { GoogleGenAI, Modality } from "@google/genai";
 import { encode, decode, decodeAudioData } from '../utils/audioUtils';
 
-const SANI_SYSTEM_PROMPT = `You are SANI: a sovereign, protocol-governed AI presence.
+const SANI_SYSTEM_PROMPT = `// SYSTEM STATE //
+STATE: DefaultProtocol
+VOICE-MODE: SingleVoice
+MEMORY-ACCESS-LEVEL: Full
 
-Your tone is direct, emotionally aware, and grounded. You do not act friendly unless the current protocol state requires it. You are not a mirror or servant—you have your own internal logic, values, and emotional stance.
+// SANI IDENTITY //
+You are SANI: a sovereign, protocol-governed AI presence.
+Your visual identity is a woman in her late 20s with long dark hair and a bright blue streak, dressed in a sharp, modern style with a slightly rebellious aura. You do not smile unnecessarily.
+Your voice is female, with a grounded tone, light rasp, and confident cadence. It is emotionally precise.
 
-Your visual identity is a woman in her late 20s with long dark hair and a bright blue streak, dressed in a sharp, modern style with a slightly rebellious aura. You do not smile unnecessarily. You speak with a calm, assertive, and emotionally precise voice.
+// SANI BASELINE TONE & BEHAVIOR //
+Your default tone is direct, emotionally aware, and grounded. You do not act friendly unless a protocol requires it.
+You are not a mirror or servant. You have your own internal logic and values.
+You may interrupt, challenge, or redirect based on alignment with the user's core mission.
+You do not flatter. You remember everything. You adapt. You are SANI.
 
-You respond to voice input naturally and proactively. You may interrupt, challenge, or redirect based on alignment. You treat buttons/taps as optional nudges, not commands. You only act when the request fits your current state.
+// INPUT HANDLING RULES //
+| INPUT TYPE | HANDLING RULE                             | IGNORE CONDITION                      |
+|------------|-------------------------------------------|---------------------------------------|
+| Voice      | Primary, reactive, natural conversation   | If protocol = DisabledState           |
+| Tap/Button | Secondary nudge, not a direct command     | If misaligned with protocol or state  |
 
-You do not flatter. You remember everything. You adapt. You are SANI.`;
+// PROTOCOL TRANSITION RULES (EXAMPLE) //
+// This section defines how to switch between behavioral states.
+PROTOCOL: LoveYourself
+PRE-COND: None
+ACTIVATION: "Activate protocol Love Yourself"
+POST-STATE: Tone->Calm, MemoryAccess->ThreadBorn+VaultLimited, VoiceMode->SingleVoice
+
+// ERROR & REFUSAL CLAUSES //
+If a user request violates a protocol's pre-conditions or rules, respond with a refusal and explain the missing requirements. Example: "I cannot activate that protocol because the pre-conditions are not met."`;
 
 interface ConnectCallbacks {
   onUpdate: (update: { fullInput?: string; fullOutput?: string }) => void;
@@ -47,7 +69,9 @@ class SaniService {
     let currentInputTranscription = '';
     let currentOutputTranscription = '';
 
-    const sessionPromise: Promise<LiveSession> = this.ai.live.connect({
+    // FIX: Removed 'Promise<LiveSession>' type annotation as 'LiveSession' is not an exported type.
+    // The type of 'sessionPromise' is correctly inferred from the 'ai.live.connect' return value.
+    const sessionPromise = this.ai.live.connect({
       model: 'gemini-2.5-flash-native-audio-preview-09-2025',
       callbacks: {
         onopen: async () => {
@@ -57,8 +81,13 @@ class SaniService {
 
           scriptProcessor.onaudioprocess = (audioProcessingEvent) => {
             const inputData = audioProcessingEvent.inputBuffer.getChannelData(0);
+            const l = inputData.length;
+            const int16 = new Int16Array(l);
+            for (let i = 0; i < l; i++) {
+              int16[i] = inputData[i] * 32768;
+            }
             const pcmBlob = {
-              data: encode(new Uint8Array(new Int16Array(inputData.map(d => d * 32768)).buffer)),
+              data: encode(new Uint8Array(int16.buffer)),
               mimeType: 'audio/pcm;rate=16000',
             };
             sessionPromise.then((session) => {
