@@ -1,0 +1,7 @@
+{
+  "name": "SANI: AI Co-Presence",
+  "description": "An application for real-time, voice-first interaction with SANI, an autonomous AI co-presence, powered by the Gemini Live API.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
